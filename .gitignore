@@ -1,0 +1,19 @@
+# Scans and results stay on your computer
+data/
+output/
+*.nii
+*.nii.gz
+*.dcm
+*.zip
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+build/
+
+# Computer and editor files
+.DS_Store
+Thumbs.db
+.vscode/

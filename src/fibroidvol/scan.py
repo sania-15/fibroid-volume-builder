@@ -1,0 +1,67 @@
+"""Load label maps and scans, and find them on disk."""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import nibabel as nib
+import numpy as np
+
+# Label numbers used by the UMD dataset (Pan et al., 2024).
+WALL, CAVITY, FIBROID, CYST = 1, 2, 3, 4
+LABEL_NAMES = {WALL: "uterine wall", CAVITY: "uterine cavity",
+               FIBROID: "fibroid", CYST: "nabothian cyst"}
+
+SEG_SUFFIX = "_seg.nii.gz"
+T2_SUFFIX = "_t2.nii.gz"
+
+
+@dataclass
+class Case:
+    """One patient. Array axes run left-right, back-front, foot-head."""
+
+    case_id: str
+    labels: np.ndarray
+    spacing: tuple[float, float, float]  # mm, in the same axis order
+    t2: np.ndarray | None = None
+
+    @property
+    def voxel_ml(self) -> float:
+        return float(np.prod(self.spacing)) / 1000
+
+
+def load_case(seg_path: str | Path) -> Case:
+    """Load a label file, plus the matching T2 scan if it is next to it."""
+    seg_path = Path(seg_path)
+    if not seg_path.name.endswith(SEG_SUFFIX):
+        raise ValueError(f"{seg_path.name} should end in {SEG_SUFFIX}")
+    # Files can store axes in any order, so put them all in one standard order.
+    seg = nib.as_closest_canonical(nib.load(seg_path))
+    if seg.ndim != 3:
+        raise ValueError(f"expected a 3D label map, got shape {seg.shape}")
+
+    values = np.asarray(seg.dataobj)
+    labels = np.rint(values).astype(np.int16)
+    if not np.allclose(values, labels):
+        raise ValueError("label map contains non-integer values")
+    unknown = set(np.unique(labels).tolist()) - {0, *LABEL_NAMES}
+    if unknown:
+        raise ValueError(f"unknown label numbers: {sorted(unknown)}")
+
+    spacing = tuple(float(s) for s in seg.header.get_zooms()[:3])
+    case_id = seg_path.name.removesuffix(SEG_SUFFIX)
+
+    t2 = None
+    t2_path = seg_path.with_name(case_id + T2_SUFFIX)
+    if t2_path.exists():
+        img = nib.as_closest_canonical(nib.load(t2_path))
+        if img.shape != seg.shape:
+            raise ValueError(f"scan {img.shape} and labels {seg.shape} differ in size")
+        if not np.allclose(img.affine, seg.affine, atol=0.1):
+            raise ValueError("scan and labels are not aligned in space")
+        t2 = np.asarray(img.dataobj, dtype=np.float32)
+    return Case(case_id, labels, spacing, t2)
+
+
+def find_cases(folder: str | Path) -> list[Path]:
+    """All label files under a folder, sorted by path."""
+    return sorted(Path(folder).rglob(f"*{SEG_SUFFIX}"))

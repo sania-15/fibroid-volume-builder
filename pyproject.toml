@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fibroidvol"
+version = "0.1.0"
+description = "Measure and visualise uterine fibroids from labelled MRI scans"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "scipy",
+    "pandas",
+    "nibabel",
+    "scikit-image",
+    "matplotlib",
+    "plotly",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+fibroidvol = "fibroidvol.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
