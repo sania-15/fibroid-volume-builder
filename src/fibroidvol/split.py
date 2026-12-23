@@ -32,11 +32,12 @@ def _bridges(parts: np.ndarray, depth: np.ndarray) -> dict[tuple[int, int], floa
     return bridges
 
 
-def split_touching(mask: np.ndarray, spacing) -> np.ndarray:
+def split_touching(mask: np.ndarray, spacing, max_bridge: float = MAX_BRIDGE) -> np.ndarray:
     """Number the separate fibroids inside one connected mask, from 1 up.
 
     Think of depth below the surface as a landscape. Each fibroid is a basin,
     and two basins stay separate only if the pass between them is shallow.
+    A higher max_bridge splits more eagerly.
     """
     spacing = np.asarray(spacing, float)
     solid = np.pad(mask, 2)
@@ -57,7 +58,7 @@ def split_touching(mask: np.ndarray, spacing) -> np.ndarray:
         ids = [i for i in np.unique(parts) if i]
         peak = dict(zip(ids, ndimage.maximum(depth, parts, ids)))
         size = dict(zip(ids, ndimage.sum(body, parts, ids) * step**3 / 1000))
-        worst, pair = MAX_BRIDGE, None
+        worst, pair = max_bridge, None
         for (i, j), level in _bridges(parts, depth).items():
             share = level / min(peak[i], peak[j])
             if min(size[i], size[j]) < MIN_PART_ML:
