@@ -8,7 +8,7 @@ from scipy.spatial import ConvexHull, Delaunay
 from scipy.spatial.distance import pdist
 
 from .scan import CAVITY, CYST, FIBROID, WALL, Case
-from .split import split_touching
+from .split import MAX_BRIDGE, split_touching
 
 # Join voxels that touch at a face, edge or corner. MRI slices are thick, so a
 # small fibroid can shift sideways between slices and only touch at a corner.
@@ -67,7 +67,8 @@ def solidity(mask: np.ndarray) -> float:
     return float(filled.sum() / (inside | filled.ravel()).sum())
 
 
-def number_fibroids(case: Case, split: bool = False) -> tuple[np.ndarray, list[int]]:
+def number_fibroids(case: Case, split: bool = False,
+                    max_bridge: float = MAX_BRIDGE) -> tuple[np.ndarray, list[int]]:
     """Give each fibroid a number, and note which connected lump it came from."""
     lumps, count = ndimage.label(case.labels == FIBROID, structure=CONNECTIVITY)
     if not split:
@@ -75,19 +76,20 @@ def number_fibroids(case: Case, split: bool = False) -> tuple[np.ndarray, list[i
     numbers, origin = np.zeros_like(lumps), []
     for lump, box in enumerate(ndimage.find_objects(lumps), start=1):
         inside = lumps[box] == lump
-        parts = split_touching(inside, case.spacing)
+        parts = split_touching(inside, case.spacing, max_bridge)
         numbers[box][inside] = parts[inside] + len(origin)
         origin += [lump] * int(parts.max())
     return numbers, origin
 
 
-def measure_fibroids(case: Case, min_ml: float = 0.1, split: bool = False) -> tuple[list[dict], int]:
+def measure_fibroids(case: Case, min_ml: float = 0.1, split: bool = False,
+                     max_bridge: float = MAX_BRIDGE) -> tuple[list[dict], int]:
     """Measure each separate fibroid, largest first.
 
     Returns the measurements and the number of specks below min_ml that were
     left out. Fibroids that touch are counted as one unless split is on.
     """
-    parts, origin = number_fibroids(case, split)
+    parts, origin = number_fibroids(case, split, max_bridge)
     rows, skipped = [], 0
     for index, box in enumerate(ndimage.find_objects(parts), start=1):
         mask = np.pad(parts[box] == index, 1)
@@ -121,9 +123,10 @@ def measure_fibroids(case: Case, min_ml: float = 0.1, split: bool = False) -> tu
     return rows, skipped
 
 
-def summarise(case: Case, min_ml: float = 0.1, split: bool = False) -> tuple[dict, list[dict]]:
+def summarise(case: Case, min_ml: float = 0.1, split: bool = False,
+              max_bridge: float = MAX_BRIDGE) -> tuple[dict, list[dict]]:
     """One summary row for the case, plus one row per fibroid."""
-    fibroids, skipped = measure_fibroids(case, min_ml, split)
+    fibroids, skipped = measure_fibroids(case, min_ml, split, max_bridge)
     ml = {label: float((case.labels == label).sum()) * case.voxel_ml
           for label in (WALL, CAVITY, FIBROID, CYST)}
     uterus = sum(ml.values())

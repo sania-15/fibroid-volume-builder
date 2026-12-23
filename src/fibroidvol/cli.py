@@ -11,19 +11,20 @@ from . import phantom
 from .measure import number_fibroids, summarise
 from .render import save_3d, save_overlay
 from .scan import find_cases, load_case
+from .split import MAX_BRIDGE
 
 FIBROID_COLUMNS = ["case_id", "fibroid", "volume_ml", "ellipsoid_ml", "ellipsoid_error_percent",
                    "solidity", "max_diameter_mm", "d1_mm", "d2_mm", "d3_mm", "slices", "parts_in_lump"]
 
 
-def run_case(seg_path: Path, out: Path, min_ml: float, split: bool) -> None:
+def run_case(seg_path: Path, out: Path, min_ml: float, split: bool, max_bridge: float) -> None:
     case = load_case(seg_path)
-    summary, fibroids = summarise(case, min_ml, split)
+    summary, fibroids = summarise(case, min_ml, split, max_bridge)
     out.mkdir(parents=True, exist_ok=True)
     table = pd.DataFrame(fibroids, columns=FIBROID_COLUMNS)
     table.round(2).to_csv(out / f"{case.case_id}_fibroids.csv", index=False)
     save_3d(case, out / f"{case.case_id}_3d.html")
-    save_overlay(case, out / f"{case.case_id}_overlay.png", number_fibroids(case, split)[0])
+    save_overlay(case, out / f"{case.case_id}_overlay.png", number_fibroids(case, split, max_bridge)[0])
 
     print(f"\n{case.case_id}")
     print(f"Uterus {summary['uterus_ml']:.1f} mL, fibroids {summary['fibroid_ml']:.1f} mL "
@@ -59,7 +60,7 @@ def progress_bar(items: list, width: int = 30):
         print(file=sys.stderr)
 
 
-def run_batch(folder: Path, out: Path, min_ml: float, split: bool) -> int:
+def run_batch(folder: Path, out: Path, min_ml: float, split: bool, max_bridge: float) -> int:
     paths = find_cases(folder)
     if not paths:
         print(f"No *_seg.nii.gz or *_seq.nii.gz files found under {folder}", file=sys.stderr)
@@ -67,7 +68,7 @@ def run_batch(folder: Path, out: Path, min_ml: float, split: bool) -> int:
     cases, fibroids, failed = [], [], []
     for path in progress_bar(paths):
         try:
-            summary, rows = summarise(load_case(path), min_ml, split)
+            summary, rows = summarise(load_case(path), min_ml, split, max_bridge)
         except Exception as error:  # one bad file should not stop the other 299
             failed.append({"file": str(path), "problem": str(error)})
             continue
@@ -97,12 +98,15 @@ def main() -> int:
                              help="ignore fibroid specks smaller than this (default 0.1)")
         command.add_argument("--split", action="store_true",
                              help="separate touching fibroids joined by a narrow bridge")
+        command.add_argument("--max-bridge", type=float, default=MAX_BRIDGE,
+                             help="with --split: split where the bridge is thinner than this "
+                                  "share of the smaller fibroid (default 0.6, higher splits more)")
     args = parser.parse_args()
 
     if args.command == "batch":
-        return run_batch(args.folder, args.out, args.min_ml, args.split)
+        return run_batch(args.folder, args.out, args.min_ml, args.split, args.max_bridge)
     path = phantom.write_demo(args.out / "demo_data") if args.command == "demo" else args.labels
-    run_case(path, args.out, args.min_ml, args.split)
+    run_case(path, args.out, args.min_ml, args.split, args.max_bridge)
     return 0
 
 

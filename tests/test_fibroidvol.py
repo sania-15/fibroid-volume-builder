@@ -140,6 +140,12 @@ def test_only_narrow_bridges_are_split(gap, expected):
     assert np.array_equal(parts > 0, mask)
 
 
+def test_higher_max_bridge_splits_more():
+    mask = balls(((88, 25, 30), 20), ((88, 50, 30), 17))
+    counts = [split_touching(mask, (4.4, 1, 1), b).max() for b in (0.3, 0.95)]
+    assert counts == [1, 2]
+
+
 def test_split_keeps_total_volume_and_finds_both_sizes():
     mask = balls(((88, 25, 30), 20), ((88, 61, 30), 17))
     case = Case("two", mask * FIBROID, (4.4, 1.0, 1.0))
