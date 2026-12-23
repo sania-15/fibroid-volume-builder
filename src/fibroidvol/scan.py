@@ -1,5 +1,6 @@
 """Load label maps and scans, and find them on disk."""
 
+import gzip
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -31,6 +32,17 @@ class Case:
         return float(np.prod(self.spacing)) / 1000
 
 
+def read_nifti(path: Path) -> nib.Nifti1Image:
+    """Read a NIfTI file by its content, whatever its name says.
+
+    Some UMD outline files end in .gz but are not compressed.
+    """
+    data = path.read_bytes()
+    if data[:2] == b"\x1f\x8b":  # every gzip file starts with these two bytes
+        data = gzip.decompress(data)
+    return nib.Nifti1Image.from_bytes(data)
+
+
 def load_case(seg_path: str | Path) -> Case:
     """Load a label file, plus the matching T2 scan if it is next to it."""
     seg_path = Path(seg_path)
@@ -38,7 +50,7 @@ def load_case(seg_path: str | Path) -> Case:
     if suffix is None:
         raise ValueError(f"{seg_path.name} should end in {' or '.join(SEG_SUFFIXES)}")
     # Files can store axes in any order, so put them all in one standard order.
-    seg = nib.as_closest_canonical(nib.load(seg_path))
+    seg = nib.as_closest_canonical(read_nifti(seg_path))
     if seg.ndim != 3:
         raise ValueError(f"expected a 3D label map, got shape {seg.shape}")
 
@@ -55,8 +67,13 @@ def load_case(seg_path: str | Path) -> Case:
 
     t2 = None
     t2_path = seg_path.with_name(case_id + T2_SUFFIX)
+    scans = [p for p in seg_path.parent.glob(f"*{T2_SUFFIX}") if not p.name.startswith("._")]
+    if not t2_path.exists() and len(scans) == 1:
+        # One UMD outline file has a typo in its number, so trust the scan's name.
+        t2_path = scans[0]
+        case_id = t2_path.name.removesuffix(T2_SUFFIX)
     if t2_path.exists():
-        img = nib.as_closest_canonical(nib.load(t2_path))
+        img = nib.as_closest_canonical(read_nifti(t2_path))
         if img.shape != seg.shape:
             raise ValueError(f"scan {img.shape} and labels {seg.shape} differ in size")
         if not np.allclose(img.affine, seg.affine, atol=0.1):
