@@ -52,6 +52,9 @@ fibroidvol case path/to/CASE_seg.nii.gz    # one patient, with pictures
 fibroidvol batch data/                     # every patient, as tables
 ```
 
+The outline files of 33 UMD patients end in `_seq.nii.gz` instead of
+`_seg.nii.gz`. The tool reads both.
+
 | File in `output/` | What it holds |
 |---|---|
 | `CASE_3d.html` | 3D view you can rotate |

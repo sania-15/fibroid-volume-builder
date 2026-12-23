@@ -5,7 +5,7 @@ import pytest
 from fibroidvol import phantom
 from fibroidvol.measure import solidity, summarise
 from fibroidvol.render import surface
-from fibroidvol.scan import FIBROID, Case, load_case
+from fibroidvol.scan import FIBROID, Case, find_cases, load_case
 
 
 @pytest.fixture
@@ -25,6 +25,16 @@ def test_loader_restores_axis_order(demo):
     assert np.array_equal(demo.labels, phantom.make_labels())
 
 
+def test_misspelled_umd_files_are_found(tmp_path):
+    path = phantom.write_demo(tmp_path)
+    path.rename(path.with_name("DEMO_001_seq.nii.gz"))
+    path.with_name("._DEMO_001_seg.nii.gz").touch()
+    (found,) = find_cases(tmp_path)
+    case = load_case(found)
+    assert case.case_id == "DEMO_001"
+    assert case.t2 is not None
+
+
 def test_volumes_match_known_truth(demo):
     _, fibroids = summarise(demo)
     measured = [f["volume_ml"] for f in fibroids]
@@ -38,6 +48,7 @@ def test_block_has_exact_size():
     assert fibroid["d1_mm"] == pytest.approx(np.sqrt(10**2 + 10**2))
     assert fibroid["d3_mm"] == pytest.approx(8)
     assert fibroid["solidity"] == pytest.approx(1)
+    assert fibroid["slices"] == 2
     assert fibroid["max_diameter_mm"] == pytest.approx(np.sqrt(8**2 + 10**2 + 10**2))
 
 

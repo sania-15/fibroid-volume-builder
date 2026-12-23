@@ -95,6 +95,8 @@ def measure_fibroids(case: Case, min_ml: float = 0.1) -> tuple[list[dict], int]:
             "d1_mm": d1,
             "d2_mm": d2,
             "d3_mm": d3,
+            # Few slices means the volume and shape are only roughly known.
+            "slices": round(d3 / max(case.spacing)),
         })
     rows.sort(key=lambda r: r["volume_ml"], reverse=True)
     for number, row in enumerate(rows, start=1):
