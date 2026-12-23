@@ -54,7 +54,8 @@ fibroidvol batch data/                     # every patient, as tables
 
 The outline files of 33 UMD patients end in `_seq.nii.gz` instead of
 `_seg.nii.gz`, 34 are not compressed although their names end in `.gz`, and one has
-a typo in its case number. The tool handles all three.
+a typo in its case number. 33 also do not say how they lie in the body, so the tool
+takes that from the matching scan and marks them `position_from_scan` in `cases.csv`.
 
 | File in `output/` | What it holds |
 |---|---|
