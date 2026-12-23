@@ -1,3 +1,5 @@
+import gzip
+
 import nibabel as nib
 import numpy as np
 import pytest
@@ -31,6 +33,20 @@ def test_misspelled_umd_files_are_found(tmp_path):
     path.with_name("._DEMO_001_seg.nii.gz").touch()
     (found,) = find_cases(tmp_path)
     case = load_case(found)
+    assert case.case_id == "DEMO_001"
+    assert case.t2 is not None
+
+
+def test_uncompressed_file_named_gz_is_read(tmp_path):
+    path = phantom.write_demo(tmp_path)
+    path.write_bytes(gzip.decompress(path.read_bytes()))
+    assert np.array_equal(load_case(path).labels, phantom.make_labels())
+
+
+def test_typo_in_case_number_is_corrected(tmp_path):
+    path = phantom.write_demo(tmp_path)
+    path = path.rename(path.with_name("DEMO_0001_seg.nii.gz"))
+    case = load_case(path)
     assert case.case_id == "DEMO_001"
     assert case.t2 is not None
 

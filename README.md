@@ -53,7 +53,8 @@ fibroidvol batch data/                     # every patient, as tables
 ```
 
 The outline files of 33 UMD patients end in `_seq.nii.gz` instead of
-`_seg.nii.gz`. The tool reads both.
+`_seg.nii.gz`, 34 are not compressed although their names end in `.gz`, and one has
+a typo in its case number. The tool handles all three.
 
 | File in `output/` | What it holds |
 |---|---|
