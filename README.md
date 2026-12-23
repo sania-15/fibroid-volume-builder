@@ -96,7 +96,7 @@ patients. Run the tests with
 
 - It measures existing outlines. It does not find fibroids by itself.
 - Results are only as good as the outlines and the voxel size stored in the file.
-- Fibroids that touch are counted as one, so the count can be too low.
+- Fibroids that touch are counted as one, so the count can be too low. `--split` separates them where the bridge is narrow. It goes by shape alone, so it can be wrong.
 - Specks under 0.1 mL are left out of the fibroid list but stay in the total. Change this with `--min-ml`.
 - Diameters are measured in the scan's own slices (side view for UMD). Radiologists may use other planes.
 - For student research only, not for medical decisions.
@@ -106,7 +106,6 @@ patients. Run the tests with
 - [ ] Run on all 300 UMD cases
 - [ ] Compare the largest fibroid per patient with the 2025 study
 - [ ] Test whether solidity predicts the error of the quick estimate
-- [ ] Separate touching fibroids
 
 ## Data source
 
