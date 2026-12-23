@@ -30,6 +30,8 @@ def run_case(seg_path: Path, out: Path, min_ml: float) -> None:
     print(table.drop(columns=["case_id", "max_diameter_mm"]).round(2).to_string(index=False))
     if summary["specks_skipped"]:
         print(f"Left out {summary['specks_skipped']} speck(s) under {min_ml} mL")
+    if case.position_from_scan:
+        print("The outline file has no position, so the scan's was used: check the overlay picture")
     print(f"Saved to {out}/")
 
 

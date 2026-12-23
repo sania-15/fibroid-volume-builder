@@ -121,5 +121,6 @@ def summarise(case: Case, min_ml: float = 0.1) -> tuple[dict, list[dict]]:
         "fibroid_count": len(fibroids),
         "specks_skipped": skipped,
         "slice_spacing_mm": max(case.spacing),
+        "position_from_scan": case.position_from_scan,
     }
     return summary, fibroids

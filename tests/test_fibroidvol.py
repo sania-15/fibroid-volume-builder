@@ -43,6 +43,25 @@ def test_uncompressed_file_named_gz_is_read(tmp_path):
     assert np.array_equal(load_case(path).labels, phantom.make_labels())
 
 
+def test_missing_position_is_taken_from_the_scan(tmp_path):
+    path = phantom.write_demo(tmp_path)
+    known = load_case(path)
+    blank = nib.Nifti1Image(np.asarray(nib.load(path).dataobj), None)
+    path.write_bytes(blank.to_bytes())
+    case = load_case(path)
+    assert case.position_from_scan and not known.position_from_scan
+    assert case.spacing == pytest.approx(known.spacing)
+    assert np.array_equal(case.labels, known.labels)
+
+
+@pytest.mark.parametrize("flip", [np.s_[::-1], np.s_[:, ::-1], np.s_[:, :, ::-1]])
+def test_mirroring_does_not_change_measurements(demo, flip):
+    mirrored = Case("m", demo.labels[flip], demo.spacing)
+    for a, b in zip(summarise(demo)[1], summarise(mirrored)[1]):
+        for key in ("volume_ml", "ellipsoid_ml", "solidity"):
+            assert a[key] == pytest.approx(b[key], rel=0.01)
+
+
 def test_typo_in_case_number_is_corrected(tmp_path):
     path = phantom.write_demo(tmp_path)
     path = path.rename(path.with_name("DEMO_0001_seg.nii.gz"))
