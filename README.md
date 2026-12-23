@@ -140,10 +140,6 @@ resampling patients. The picture at the top uses the standard setting.
 - For student research only, not for medical decisions.
 
 ## Next steps
-
-- [x] Run on all 300 UMD cases
-- [x] Test whether solidity predicts the error of the quick estimate
-- [x] Check that the answer does not depend on how touching fibroids are split
 - [ ] Have the anatomy picture checked by an expert
 - [ ] Test the 0.9 warning level on scans from another hospital
 
