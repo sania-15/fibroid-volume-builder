@@ -6,6 +6,10 @@ Give it a scan where the fibroids have already been outlined, and it reports the
 volume, size and shape of each one, how much of the uterus they take up, and an
 interactive 3D view.
 
+![Four fibroids from smooth to very lumpy. The quick formula was more than 20% off for 12%, 45%, 68% and 79% of them](docs/shape_result.png)
+
+*Main result, from 300 patients' scans. The numbers are measured; the fibroids pictured are invented.*
+
 ![Labelled illustration of a uterus with three fibroids](docs/anatomy.png)
 
 *Where fibroids grow. Illustration from an invented 3D model, not a patient, and not yet checked by an anatomy expert.*
@@ -25,6 +29,9 @@ for about one fibroid in five
 **This project asks: can a fibroid's shape tell us when the quick estimate will be
 wrong?** The tool counts the outlined voxels, computes the quick estimate from the
 same outline, and scores how dented or lumpy each fibroid is.
+
+**Answer: largely, yes.** The lumpier the fibroid, the more often the quick estimate
+was wrong. See [Results](#results).
 
 ## Try it
 
@@ -50,6 +57,7 @@ ignores that folder, so scans are never uploaded.
 ```bash
 fibroidvol case path/to/CASE_seg.nii.gz    # one patient, with pictures
 fibroidvol batch data/                     # every patient, as tables
+fibroidvol batch data/ --split             # same, separating touching fibroids
 ```
 
 The outline files of 33 UMD patients end in `_seq.nii.gz` instead of
@@ -92,7 +100,37 @@ considered alongside shape. This checks the calculation, not accuracy on real
 patients. Run the tests with
 `pytest`.
 
+## Results
+
+All 300 UMD patients were read, and 295 have at least one fibroid of 0.1 mL or more.
+The comparison uses fibroids seen in at least 5 slices, because in thinner ones the
+slice spacing alone causes large errors.
+
+Outlines of touching fibroids can merge into one lumpy shape. To check that this was
+not the whole explanation, the test was repeated with different amounts of splitting
+(`--max-bridge`):
+
+| Splitting | Fibroids compared | Smooth ones more than 20% off | Lumpy ones more than 20% off | Correlation (95% interval) |
+|---|---|---|---|---|
+| None | 241 | 9% | 85% | -0.71 (-0.77 to -0.64) |
+| Cautious (0.4) | 283 | 10% | 77% | -0.59 (-0.66 to -0.50) |
+| Standard (0.6) | 290 | 12% | 72% | -0.53 (-0.61 to -0.44) |
+| Eager (0.8) | 301 | 16% | 79% | -0.50 (-0.59 to -0.40) |
+
+Smooth means solidity of 0.9 or more, lumpy means below 0.8. The correlation is
+Spearman's, between solidity and the size of the error. Intervals come from
+resampling patients. The picture at the top uses the standard setting.
+
+- Lumpy fibroids were off by more than 20% about 5 to 10 times as often as smooth ones, at every setting.
+- Part of the link did come from merged fibroids: it weakens as more are split.
+- Taking only each patient's largest fibroid, if it was at least 20 mL (144 patients), 22% were more than 20% off, close to the 21% in the 2025 study.
+- A solidity below 0.9 is a warning, not a verdict. With standard splitting it caught 82% of the badly estimated fibroids, but only 56% of the fibroids it flagged were badly estimated.
+
 ## Limitations
+
+- The errors are differences from the outlined volume, not from fibroids measured after surgery.
+- Solidity and the error come from the same outline, so a mistake in the outline affects both.
+- This is one dataset. The 0.9 warning level has not been tested on other patients.
 
 - It measures existing outlines. It does not find fibroids by itself.
 - Results are only as good as the outlines and the voxel size stored in the file.
@@ -103,9 +141,11 @@ patients. Run the tests with
 
 ## Next steps
 
-- [ ] Run on all 300 UMD cases
-- [ ] Compare the largest fibroid per patient with the 2025 study
-- [ ] Test whether solidity predicts the error of the quick estimate
+- [x] Run on all 300 UMD cases
+- [x] Test whether solidity predicts the error of the quick estimate
+- [x] Check that the answer does not depend on how touching fibroids are split
+- [ ] Have the anatomy picture checked by an expert
+- [ ] Test the 0.9 warning level on scans from another hospital
 
 ## Data source
 
