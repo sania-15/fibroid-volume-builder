@@ -78,8 +78,11 @@ def save_3d(case: Case, path: str | Path) -> None:
     Path(path).write_text(page, encoding="utf-8")
 
 
-def save_overlay(case: Case, path: str | Path) -> None:
-    """The side-view slice with the most fibroid, with and without labels."""
+def save_overlay(case: Case, path: str | Path, numbers: np.ndarray | None = None) -> None:
+    """The side-view slice with the most fibroid, with and without labels.
+
+    If the fibroids are numbered, a black line is drawn around each one.
+    """
     if case.t2 is None:
         return
     target = case.labels == FIBROID
@@ -98,6 +101,10 @@ def save_overlay(case: Case, path: str | Path) -> None:
     axes[1].imshow(np.ma.masked_equal(labels, 0), cmap=colours, vmin=1, vmax=4,
                    alpha=0.7, origin="lower", interpolation="nearest",
                    aspect=case.spacing[2] / case.spacing[1])
+    if numbers is not None:
+        for number in np.unique(numbers[index]):
+            if number:
+                axes[1].contour(numbers[index].T == number, [0.5], colors="black", linewidths=0.8)
     axes[0].set_title(f"{case.case_id}, slice {index + 1} of {len(case.t2)}")
     axes[1].set_title("With labels")
     figure.legend(handles=[Patch(color=COLOURS[k], label=v) for k, v in LABEL_NAMES.items()],

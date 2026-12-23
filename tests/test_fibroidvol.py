@@ -5,8 +5,10 @@ import numpy as np
 import pytest
 
 from fibroidvol import phantom
+from fibroidvol.cli import progress_bar
 from fibroidvol.measure import solidity, summarise
 from fibroidvol.render import surface
+from fibroidvol.split import split_touching
 from fibroidvol.scan import FIBROID, Case, find_cases, load_case
 
 
@@ -121,6 +123,37 @@ def test_dented_shape_has_lower_solidity():
     assert measure_mask(dented)["solidity"] < measure_mask(smooth)["solidity"] - 0.05
 
 
+def balls(*centres_and_radii):
+    grid = np.indices((40, 90, 60)) * np.array([4.4, 1, 1]).reshape(3, 1, 1, 1)
+    mask = np.zeros(grid.shape[1:], bool)
+    for centre, r in centres_and_radii:
+        mask |= sum((g - c) ** 2 for g, c in zip(grid, centre)) <= r**2
+    return mask
+
+
+@pytest.mark.parametrize("gap, expected", [(36, 2), (18, 1)])
+def test_only_narrow_bridges_are_split(gap, expected):
+    # Two balls of 20 and 17 mm radius: barely touching, or mostly overlapping.
+    mask = balls(((88, 25, 30), 20), ((88, 25 + gap, 30), 17))
+    parts = split_touching(mask, (4.4, 1, 1))
+    assert parts.max() == expected
+    assert np.array_equal(parts > 0, mask)
+
+
+def test_split_keeps_total_volume_and_finds_both_sizes():
+    mask = balls(((88, 25, 30), 20), ((88, 61, 30), 17))
+    case = Case("two", mask * FIBROID, (4.4, 1.0, 1.0))
+    joined, separate = summarise(case)[1], summarise(case, split=True)[1]
+    assert (len(joined), len(separate)) == (1, 2)
+    assert sum(f["volume_ml"] for f in separate) == pytest.approx(joined[0]["volume_ml"])
+    truth = [4 / 3 * np.pi * r**3 / 1000 for r in (20, 17)]
+    assert [f["volume_ml"] for f in separate] == pytest.approx(truth, rel=0.1)
+
+
+def test_long_smooth_fibroid_is_not_split():
+    assert split_touching(ellipsoid((9, 26, 9)), (1, 1, 1)).max() == 1
+
+
 def test_specks_are_left_out_but_counted():
     case = block((10, 10, 10), (1.0, 1.0, 1.0))
     case.labels[0, 0, 0] = FIBROID
@@ -146,3 +179,10 @@ def test_surface_is_in_millimetres():
     case = block((4, 10, 10), (4.0, 1.0, 1.0))
     vertices, _ = surface(case.labels == FIBROID, case.spacing, smooth_mm=0.01)
     assert np.ptp(vertices, axis=0) == pytest.approx([16, 10, 10], abs=0.1)
+
+
+def test_progress_bar_shows_every_step(monkeypatch, capsys):
+    monkeypatch.setattr("sys.stderr.isatty", lambda: True, raising=False)
+    assert list(progress_bar(["a", "b", "c", "d"])) == ["a", "b", "c", "d"]
+    shown = capsys.readouterr().err
+    assert "2/4 (50%)" in shown and "4/4 (100%)" in shown

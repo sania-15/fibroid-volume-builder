@@ -8,6 +8,7 @@ from scipy.spatial import ConvexHull, Delaunay
 from scipy.spatial.distance import pdist
 
 from .scan import CAVITY, CYST, FIBROID, WALL, Case
+from .split import split_touching
 
 # Join voxels that touch at a face, edge or corner. MRI slices are thick, so a
 # small fibroid can shift sideways between slices and only touch at a corner.
@@ -66,13 +67,27 @@ def solidity(mask: np.ndarray) -> float:
     return float(filled.sum() / (inside | filled.ravel()).sum())
 
 
-def measure_fibroids(case: Case, min_ml: float = 0.1) -> tuple[list[dict], int]:
+def number_fibroids(case: Case, split: bool = False) -> tuple[np.ndarray, list[int]]:
+    """Give each fibroid a number, and note which connected lump it came from."""
+    lumps, count = ndimage.label(case.labels == FIBROID, structure=CONNECTIVITY)
+    if not split:
+        return lumps, list(range(1, count + 1))
+    numbers, origin = np.zeros_like(lumps), []
+    for lump, box in enumerate(ndimage.find_objects(lumps), start=1):
+        inside = lumps[box] == lump
+        parts = split_touching(inside, case.spacing)
+        numbers[box][inside] = parts[inside] + len(origin)
+        origin += [lump] * int(parts.max())
+    return numbers, origin
+
+
+def measure_fibroids(case: Case, min_ml: float = 0.1, split: bool = False) -> tuple[list[dict], int]:
     """Measure each separate fibroid, largest first.
 
     Returns the measurements and the number of specks below min_ml that were
-    left out. Fibroids that touch each other are counted as one.
+    left out. Fibroids that touch are counted as one unless split is on.
     """
-    parts, _ = ndimage.label(case.labels == FIBROID, structure=CONNECTIVITY)
+    parts, origin = number_fibroids(case, split)
     rows, skipped = [], 0
     for index, box in enumerate(ndimage.find_objects(parts), start=1):
         mask = np.pad(parts[box] == index, 1)
@@ -95,6 +110,8 @@ def measure_fibroids(case: Case, min_ml: float = 0.1) -> tuple[list[dict], int]:
             "d1_mm": d1,
             "d2_mm": d2,
             "d3_mm": d3,
+            # How many fibroids the connected lump was split into.
+            "parts_in_lump": origin.count(origin[index - 1]),
             # Few slices means the volume and shape are only roughly known.
             "slices": round(d3 / max(case.spacing)),
         })
@@ -104,9 +121,9 @@ def measure_fibroids(case: Case, min_ml: float = 0.1) -> tuple[list[dict], int]:
     return rows, skipped
 
 
-def summarise(case: Case, min_ml: float = 0.1) -> tuple[dict, list[dict]]:
+def summarise(case: Case, min_ml: float = 0.1, split: bool = False) -> tuple[dict, list[dict]]:
     """One summary row for the case, plus one row per fibroid."""
-    fibroids, skipped = measure_fibroids(case, min_ml)
+    fibroids, skipped = measure_fibroids(case, min_ml, split)
     ml = {label: float((case.labels == label).sum()) * case.voxel_ml
           for label in (WALL, CAVITY, FIBROID, CYST)}
     uterus = sum(ml.values())
