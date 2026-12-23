@@ -12,7 +12,7 @@ from .render import save_3d, save_overlay
 from .scan import find_cases, load_case
 
 FIBROID_COLUMNS = ["case_id", "fibroid", "volume_ml", "ellipsoid_ml", "ellipsoid_error_percent",
-                   "solidity", "max_diameter_mm", "d1_mm", "d2_mm", "d3_mm"]
+                   "solidity", "max_diameter_mm", "d1_mm", "d2_mm", "d3_mm", "slices"]
 
 
 def run_case(seg_path: Path, out: Path, min_ml: float) -> None:
@@ -36,7 +36,7 @@ def run_case(seg_path: Path, out: Path, min_ml: float) -> None:
 def run_batch(folder: Path, out: Path, min_ml: float) -> int:
     paths = find_cases(folder)
     if not paths:
-        print(f"No *_seg.nii.gz files found under {folder}", file=sys.stderr)
+        print(f"No *_seg.nii.gz or *_seq.nii.gz files found under {folder}", file=sys.stderr)
         return 1
     cases, fibroids, failed = [], [], []
     for path in paths:

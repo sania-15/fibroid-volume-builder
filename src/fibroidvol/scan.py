@@ -12,6 +12,8 @@ LABEL_NAMES = {WALL: "uterine wall", CAVITY: "uterine cavity",
                FIBROID: "fibroid", CYST: "nabothian cyst"}
 
 SEG_SUFFIX = "_seg.nii.gz"
+# 33 of the 300 UMD outline files are spelled "_seq" instead of "_seg".
+SEG_SUFFIXES = (SEG_SUFFIX, "_seq.nii.gz")
 T2_SUFFIX = "_t2.nii.gz"
 
 
@@ -32,8 +34,9 @@ class Case:
 def load_case(seg_path: str | Path) -> Case:
     """Load a label file, plus the matching T2 scan if it is next to it."""
     seg_path = Path(seg_path)
-    if not seg_path.name.endswith(SEG_SUFFIX):
-        raise ValueError(f"{seg_path.name} should end in {SEG_SUFFIX}")
+    suffix = next((s for s in SEG_SUFFIXES if seg_path.name.endswith(s)), None)
+    if suffix is None:
+        raise ValueError(f"{seg_path.name} should end in {' or '.join(SEG_SUFFIXES)}")
     # Files can store axes in any order, so put them all in one standard order.
     seg = nib.as_closest_canonical(nib.load(seg_path))
     if seg.ndim != 3:
@@ -48,7 +51,7 @@ def load_case(seg_path: str | Path) -> Case:
         raise ValueError(f"unknown label numbers: {sorted(unknown)}")
 
     spacing = tuple(float(s) for s in seg.header.get_zooms()[:3])
-    case_id = seg_path.name.removesuffix(SEG_SUFFIX)
+    case_id = seg_path.name.removesuffix(suffix)
 
     t2 = None
     t2_path = seg_path.with_name(case_id + T2_SUFFIX)
@@ -64,4 +67,5 @@ def load_case(seg_path: str | Path) -> Case:
 
 def find_cases(folder: str | Path) -> list[Path]:
     """All label files under a folder, sorted by path."""
-    return sorted(Path(folder).rglob(f"*{SEG_SUFFIX}"))
+    paths = [p for suffix in SEG_SUFFIXES for p in Path(folder).rglob(f"*{suffix}")]
+    return sorted(p for p in paths if not p.name.startswith("._"))  # skip macOS extras
